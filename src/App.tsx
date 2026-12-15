@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive, Copy, Download, Edit3, FileText, Github, Home, Image as ImageIcon,
-  Moon, Music2, Plus, Printer, RotateCcw, Save, Settings, Sun, Trash2, Upload,
+  Moon, Music, Music2, Plus, Printer, RotateCcw, Save, Settings, Sun, Trash2, Upload,
 } from 'lucide-react'
 import { defaultNasheed, generateNasheed, NasheedState } from './engines/nasheed'
+import {
+  arabicInstruments, defaultSong, generateSong, songOptions, SongState, westernInstruments,
+} from './engines/song'
 import {
   defaultRestoration, generateRestoration, restorationGroups, restorationPresets,
   RestorationState,
 } from './engines/restoration'
 
-type Route = 'home' | 'nasheed' | 'restoration' | 'saved' | 'settings' | 'about'
+type Route = 'home' | 'nasheed' | 'song' | 'restoration' | 'saved' | 'settings' | 'about'
 type Experience = 'enhanced' | 'original'
 type SavedPrompt = {
   id: string
   title: string
-  generator: 'nasheed' | 'restoration'
+  generator: 'nasheed' | 'song' | 'restoration'
   text: string
   payload: unknown
   createdAt: string
@@ -22,12 +25,13 @@ type SavedPrompt = {
 
 const routeFromHash = (): Route => {
   const hash = location.hash.replace('#/', '')
-  return (['home','nasheed','restoration','saved','settings','about'].includes(hash) ? hash : 'home') as Route
+  return (['home','nasheed','song','restoration','saved','settings','about'].includes(hash) ? hash : 'home') as Route
 }
 
 const navItems: {route: Route; label: string; icon: typeof Home}[] = [
   { route: 'home', label: 'الرئيسية', icon: Home },
   { route: 'nasheed', label: 'مولد الإنشاد', icon: Music2 },
+  { route: 'song', label: 'الأغاني', icon: Music },
   { route: 'restoration', label: 'ترميم الصور', icon: ImageIcon },
   { route: 'saved', label: 'المحفوظات', icon: Archive },
   { route: 'settings', label: 'الإعدادات', icon: Settings },
@@ -86,7 +90,7 @@ function OutputPanel({title, text, onSave, generator}: {
   title: string
   text: string
   onSave: (text: string) => void
-  generator: 'nasheed' | 'restoration'
+  generator: 'nasheed' | 'song' | 'restoration'
 }) {
   const [notice, setNotice] = useState('')
   const [titleInput, setTitleInput] = useState(title)
@@ -230,6 +234,126 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
   )
 }
 
+const songPresets: {id: string; title: string; description: string; state: Partial<SongState>}[] = [
+  {
+    id: 'tarab',
+    title: 'طرب عربي',
+    description: 'عود وقانون ومقام بياتي مع أداء طربي.',
+    state: {genre:'tarab', mood:'nostalgic', maqam:'bayati', rhythm:'free', tempo:'free', delivery:'tarab', structure:'tarab', production:'classic', instruments:['oud','qanun','ney','arabicViolin']},
+  },
+  {
+    id: 'khaleeji',
+    title: 'أغنية خليجية',
+    description: 'إيقاع مقسوم وآلات عربية بطابع معاصر.',
+    state: {genre:'khaleeji', mood:'joyful', dialect:'gulf', rhythm:'maqsum', tempo:'upbeat', delivery:'expressive', instruments:['oud','darbuka','duff','piano']},
+  },
+  {
+    id: 'fusion',
+    title: 'مزيج عربي وغربي',
+    description: 'عود وبيانو وغيتار مع توزيع حديث.',
+    state: {genre:'fusion', mood:'energetic', maqam:'hijaz', rhythm:'fourFour', tempo:'moderate', production:'modern', instruments:['oud','piano','electricGuitar','strings','drumKit']},
+  },
+]
+
+function toSelectOptions(items: [string,string,string][]): [string,string][] {
+  return items.map(([id,label]) => [id,label])
+}
+
+function SongTool({experience, savePrompt}: {experience: Experience; savePrompt: (generator: SavedPrompt['generator'], title: string, text: string, payload: unknown) => void}) {
+  const [s, setS] = useState<SongState>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('song-state') || 'null') as Partial<SongState> | null
+      return stored ? {
+        ...defaultSong,
+        ...stored,
+        instruments: Array.isArray(stored.instruments) ? stored.instruments : defaultSong.instruments,
+      } : defaultSong
+    } catch { return defaultSong }
+  })
+  const set = <K extends keyof SongState>(key: K, value: SongState[K]) => setS(old => ({...old,[key]:value}))
+  useEffect(() => { localStorage.setItem('song-state', JSON.stringify(s)) }, [s])
+  const result = useMemo(() => generateSong(s), [s])
+  const fullText = `الأسلوب Styles:\n${result.styles}\n\nالموانع Exclude Styles:\n${result.exclusions}\n\nالكلمات Lyrics:\n${result.lyrics}`
+  const instrumentGroup = (items: [string,string,string][], title: string) => (
+    <fieldset className="check-group">
+      <legend>{title}</legend>
+      <div className="check-grid">
+        {items.map(([id,label]) => (
+          <label className="check" key={id}>
+            <input
+              type="checkbox"
+              checked={s.instruments.includes(id)}
+              onChange={() => setS(old => ({
+                ...old,
+                instruments: old.instruments.includes(id)
+                  ? old.instruments.filter(item => item !== id)
+                  : [...old.instruments,id],
+              }))}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+
+  return (
+    <main className={`tool-layout ${experience}`}>
+      <section className="form-panel">
+        <header className="tool-header">
+          <div><span className="eyebrow">Arabic Song Prompt Generator</span><h1>مولد الأغاني العربية</h1></div>
+          <button className="icon-button" title="إعادة الضبط" onClick={() => setS(defaultSong)}><RotateCcw size={18}/></button>
+        </header>
+        <section>
+          <h2>قوالب موسيقية جاهزة</h2>
+          <div className="preset-grid">
+            {songPresets.map(preset => (
+              <button className="preset-card" key={preset.id} onClick={() => setS(old => ({...old,...preset.state}))}>
+                <b>{preset.title}</b><small>{preset.description}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+        {s.vocal !== 'instrumental' && <>
+          <TextArea label="كلمات الأغنية" value={s.lyrics} onChange={v=>set('lyrics',v)} placeholder="اكتب كلمات الأغنية، ويمكنك إضافة عناوين مثل [Verse] و[Chorus]..." rows={8}/>
+          <div className="grid-two">
+            <TextArea label="نص اللازمة الاختيارية" value={s.chorus} onChange={v=>set('chorus',v)} rows={3}/>
+            <Select label="موضع اللازمة" value={s.chorusPlacement} onChange={v=>set('chorusPlacement',v as SongState['chorusPlacement'])} options={[
+              ['end','في نهاية الكلمات'],['eachVerse','بعد كل مقطع شعري'],['none','لا تضفها تلقائيًا'],
+            ]}/>
+          </div>
+        </>}
+        <h2>الطابع الموسيقي والصوت</h2>
+        <div className="grid-two">
+          <Select label="لغة توجيهات الأسلوب" value={s.promptLanguage} onChange={v=>set('promptLanguage',v as SongState['promptLanguage'])} options={[['ar','العربية'],['en','الإنجليزية']]}/>
+          <Select label="النوع الموسيقي" value={s.genre} onChange={v=>set('genre',v)} options={toSelectOptions(songOptions.genre)}/>
+          <Select label="المزاج" value={s.mood} onChange={v=>set('mood',v)} options={toSelectOptions(songOptions.mood)}/>
+          <Select label="اللهجة الغنائية" value={s.dialect} onChange={v=>set('dialect',v)} options={toSelectOptions(songOptions.dialect)}/>
+          <Select label="المقام (اختياري)" value={s.maqam} onChange={v=>set('maqam',v)} options={toSelectOptions(songOptions.maqam)}/>
+          <Select label="الإيقاع / الإيقاع العربي (اختياري)" value={s.rhythm} onChange={v=>set('rhythm',v)} options={toSelectOptions(songOptions.rhythm)}/>
+          <Select label="السرعة" value={s.tempo} onChange={v=>set('tempo',v)} options={toSelectOptions(songOptions.tempo)}/>
+          <label className="field"><span>سرعة تقريبية BPM (اختياري)</span><input type="number" min="40" max="220" value={s.bpm} onChange={e=>set('bpm',e.target.value)} placeholder="مثال: 96"/></label>
+          <Select label="نوع الصوت" value={s.vocal} onChange={v=>set('vocal',v)} options={toSelectOptions(songOptions.vocal)}/>
+          <Select label="أسلوب الأداء" value={s.delivery} onChange={v=>set('delivery',v)} options={toSelectOptions(songOptions.delivery)}/>
+          <Select label="بنية الأغنية" value={s.structure} onChange={v=>set('structure',v)} options={toSelectOptions(songOptions.structure)}/>
+          <Select label="طابع الإنتاج" value={s.production} onChange={v=>set('production',v)} options={toSelectOptions(songOptions.production)}/>
+        </div>
+        <h2>اختيار الآلات</h2>
+        <p className="muted">يمكن الجمع بين الآلات العربية والغربية أو إلغاء تحديدها جميعًا.</p>
+        {instrumentGroup(arabicInstruments,'آلات عربية')}
+        {instrumentGroup(westernInstruments,'آلات غربية')}
+        <details className="advanced"><summary>توجيهات وموانع إضافية</summary>
+          <div className="grid-two">
+            <TextArea label="توجيهات إضافية" value={s.customDirections} onChange={v=>set('customDirections',v)} rows={3}/>
+            <TextArea label="أصوات أو عناصر يجب تجنبها" value={s.exclusions} onChange={v=>set('exclusions',v)} rows={3}/>
+          </div>
+        </details>
+      </section>
+      <OutputPanel title="برومبت الأغنية" text={fullText} generator="song" onSave={title=>savePrompt('song',title,fullText,s)}/>
+    </main>
+  )
+}
+
 function RestorationTool({experience, savePrompt}: {experience: Experience; savePrompt: (generator: SavedPrompt['generator'], title: string, text: string, payload: unknown) => void}) {
   const [s, setS] = useState<RestorationState>(() => {
     try { return JSON.parse(localStorage.getItem('restoration-state') || 'null') || defaultRestoration() } catch { return defaultRestoration() }
@@ -346,7 +470,7 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
 }
 
 function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:SavedPrompt[])=>void}) {
-  const [filter,setFilter] = useState<'all'|'nasheed'|'restoration'>('all')
+  const [filter,setFilter] = useState<'all'|'nasheed'|'song'|'restoration'>('all')
   const fileRef = useRef<HTMLInputElement>(null)
   const shown = items.filter(i => filter==='all' || i.generator===filter)
   const copy = async (text:string) => { try { await copyText(text) } catch {} }
@@ -359,7 +483,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
     try {
       const parsed = JSON.parse(await file.text())
       if (!Array.isArray(parsed)) throw new Error()
-      const valid = parsed.filter((i): i is SavedPrompt => i && typeof i.id==='string' && typeof i.title==='string' && typeof i.text==='string' && ['nasheed','restoration'].includes(i.generator))
+      const valid = parsed.filter((i): i is SavedPrompt => i && typeof i.id==='string' && typeof i.title==='string' && typeof i.text==='string' && ['nasheed','song','restoration'].includes(i.generator))
       setItems([...items,...valid])
     } catch { alert('ملف النسخة الاحتياطية غير صالح') }
   }
@@ -367,7 +491,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
     <main className="page">
       <header className="page-header"><div><span className="eyebrow">المحفوظات</span><h1>البرومبتات المحفوظة</h1></div><p>يُحفظ في المتصفح فقط ولا يُزامن بين الأجهزة.</p></header>
       <div className="toolbar">
-        <Select label="تصفية" value={filter} onChange={v=>setFilter(v as typeof filter)} options={[['all','الكل'],['nasheed','الإنشاد'],['restoration','ترميم الصور']]}/>
+        <Select label="تصفية" value={filter} onChange={v=>setFilter(v as typeof filter)} options={[['all','الكل'],['nasheed','الإنشاد'],['song','الأغاني'],['restoration','ترميم الصور']]}/>
         <div className="toolbar-actions">
           <button onClick={exportJson} disabled={!items.length}><Download size={17}/>تصدير JSON</button>
           <button onClick={()=>fileRef.current?.click()}><Upload size={17}/>استيراد JSON</button>
@@ -378,7 +502,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
         <div className="saved-grid">
           {shown.map(item => (
             <article className="saved-card" key={item.id}>
-              <div className="saved-meta"><span>{item.generator==='nasheed'?'الإنشاد':'ترميم الصور'}</span><time>{new Date(item.createdAt).toLocaleDateString('ar-EG')}</time></div>
+              <div className="saved-meta"><span>{item.generator==='nasheed'?'الإنشاد':item.generator==='song'?'الأغاني':'ترميم الصور'}</span><time>{new Date(item.createdAt).toLocaleDateString('ar-EG')}</time></div>
               <h2>{item.title}</h2>
               <p>{item.text.slice(0,180)}...</p>
               <div className="saved-actions">
@@ -451,9 +575,15 @@ export default function App() {
                 <p>إنشاد وقصائد ودعاء بقوالب صوتية بشرية وحقول إعداد Suno v6.</p>
                 <button onClick={()=>navigate('nasheed')}>فتح المولد <Plus size={17}/></button>
               </article>
+              <article className="tool-card song-card">
+                <div className="card-icon"><Music/></div>
+                <span>المولد الثاني</span><h2>مولد الأغاني العربية</h2>
+                <p>أنشئ برومبتات لأغانٍ عربية تمزج المقامات والإيقاعات والآلات العربية والغربية.</p>
+                <button onClick={()=>navigate('song')}>فتح المولد <Plus size={17}/></button>
+              </article>
               <article className="tool-card restoration-card">
                 <div className="card-icon"><ImageIcon/></div>
-                <span>المولد الثاني</span><h2>مولد ترميم الصور الاحترافي</h2>
+                <span>المولد الثالث</span><h2>مولد ترميم الصور الاحترافي</h2>
                 <p>ثمانية قوالب ذكية وخيارات تفصيلية للحفاظ على الهوية وجودة الإخراج.</p>
                 <button onClick={()=>navigate('restoration')}>فتح المولد <Plus size={17}/></button>
               </article>
@@ -461,6 +591,7 @@ export default function App() {
           </main>
         )}
         {route==='nasheed' && <NasheedTool experience={experience} savePrompt={savePrompt}/>}
+        {route==='song' && <SongTool experience={experience} savePrompt={savePrompt}/>}
         {route==='restoration' && <RestorationTool experience={experience} savePrompt={savePrompt}/>}
         {route==='saved' && <SavedPage items={saved} setItems={setSaved}/>}
         {route==='settings' && (
@@ -481,6 +612,7 @@ export default function App() {
             <div className="source-grid">
               <article><h2>Nasheed / Suno Prompt Generator</h2><p><a href="https://github.com/ensanbinadam/nasheed-suno-generator" target="_blank" rel="noreferrer">المستودع الأصلي</a></p><p><a href="https://ensanbinadam.github.io/nasheed-suno-generator/" target="_blank" rel="noreferrer">التطبيق الأصلي</a></p><p>تم فحص ملف `index.html` العام وخياراته الوظيفية. لا يوجد ملف ترخيص ظاهر في المستودع، لذا يجب مراجعة حقوق الاستخدام قبل إعادة نشر البرمجيات المقتبسة.</p></article>
               <article><h2>Photo Restoration Prompt Generator Pro</h2><p><a href="https://github.com/ithraok/photo_restoration_prompt_generator_pro" target="_blank" rel="noreferrer">المستودع الأصلي</a></p><p><a href="https://ithraok.github.io/photo_restoration_prompt_generator_pro/" target="_blank" rel="noreferrer">التطبيق الأصلي</a></p><p>تم فحص ملف `index.html` العام والقوالب والخيارات. لا يوجد ملف ترخيص ظاهر، ويجب التحقق من شروط إعادة الاستخدام.</p></article>
+              <article><h2>Suno Prompt Engineering Guide</h2><p><a href="https://github.com/suno-ai-farm/suno-prompt-engineering-guide" target="_blank" rel="noreferrer">الدليل الأصلي — MIT</a></p><p>استُخدمت مبادئ عامة في تنظيم البرومبت، مع تكييف الخيارات للأغاني العربية. لم يُنسخ كود أو محتوى الدليل حرفيًا.</p></article>
             </div>
             <p className="disclaimer">هذه المنصة تُنشئ أوامر ونصوصًا فقط. لا تتصل بحساب Suno ولا تؤدي ترميم صور فعليًا ولا توجد مفاتيح API أو قاعدة بيانات في التطبيق.</p>
           </main>
