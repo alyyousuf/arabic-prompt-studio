@@ -1,5 +1,5 @@
 export type NasheedState = {
-  contentType: 'nasheed' | 'prayer'
+  contentType: 'nasheed' | 'prayer' | 'song'
   lyrics: string
   chorus: string
   chorusPlacement: 'end' | 'each' | 'alternating'

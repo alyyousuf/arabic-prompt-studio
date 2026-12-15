@@ -108,6 +108,12 @@ a { color: var(--accent); }
 .grid-four .field > span { font-size:.76rem; line-height:1.25; min-height:19px; }
 .grid-four .field select { min-height:38px; padding:7px 9px; font-size:.78rem; }
 .compact-checks { margin:8px 0; }
+.project-types { display:flex; gap:6px; margin:8px 0 10px; }
+.project-types button { min-height:38px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); padding:6px 14px; font-weight:800; font-size:.82rem; }
+.project-types button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.nasheed-tabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.lyrics-side-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(220px,.55fr); gap:10px; align-items:start; }
+.lyrics-side-layout .field textarea { min-height:260px; }
 .form-panel h2 { margin:18px 0 10px; font-size:1.05rem; }
 .form-panel section h2:first-child { margin-top:0; }
 .advanced { border:1px solid var(--line); border-radius:11px; background:var(--surface); padding:12px 14px; margin-top:18px; }
@@ -203,6 +209,8 @@ a { color: var(--accent); }
   .prompt-output { height:320px; }
   .mode-box, .grid-two { grid-template-columns:1fr; }
   .grid-four { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lyrics-side-layout { grid-template-columns:1fr; }
+  .lyrics-side-layout .field textarea { min-height:220px; }
   .mode-box { grid-template-columns:1fr; }
   .preset-grid { grid-template-columns:1fr 1fr; }
   .check-grid { grid-template-columns:1fr 1fr; }

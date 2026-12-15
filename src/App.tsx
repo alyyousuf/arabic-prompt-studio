@@ -128,6 +128,8 @@ function OutputPanel({title, text, onSave, generator}: {
 }
 
 function NasheedTool({experience, savePrompt}: {experience: Experience; savePrompt: (generator: SavedPrompt['generator'], title: string, text: string, payload: unknown) => void}) {
+  type NasheedTab = 'lyrics' | 'voice' | 'structure' | 'extras' | 'presets'
+  const [tab,setTab] = useState<NasheedTab>('lyrics')
   const [s, setS] = useState<NasheedState>(() => {
     try { return JSON.parse(localStorage.getItem('nasheed-state') || 'null') || defaultNasheed } catch { return defaultNasheed }
   })
@@ -136,23 +138,30 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
   const result = useMemo(() => generateNasheed(s), [s])
   const fullText = `الأسلوب Styles:\n${result.styles}\n\nالموانع Exclude Styles:\n${result.exclusions}\n\nالكلمات Lyrics:\n${result.lyrics}`
 
-  const presets: [string,string,string][] = s.contentType === 'nasheed'
-    ? [
-      ['energetic','مدرسي حماسي قوي','صوت بارز · تصاعد'],
-      ['heroic','بطولي جهوري','مجموعة · ذروة قوية'],
-      ['spiritual','روحي بلا إيقاع','منفرد · تنفس مسموع'],
-      ['elegy','رثاء حزين مؤثر','تهدّج · وقفات صمت'],
-      ['boys','أولاد مدرسي نشيط','مجموعة · سريع'],
-      ['girls','بنات مدرسي مشرق','مجموعة · موحّد'],
-    ] : [
-      ['reference','دعاء خاشع — القالب المُجرّب','مرجعي · قريب وجاف'],
-      ['natural','دعاء خاشع طبيعي','يتبع المعنى'],
-      ['munajat','مناجاة هادئة عميقة','حميمي · أبطأ'],
-      ['ibtihal','ابتهال وقور مؤثر','بلا غناء لحني'],
-      ['adhkar','أذكار واضحة متزنة','نطق دقيق'],
-    ]
+  const presets: [string,string,string][] = [
+    ['energetic','حماسي قوي','صوت بارز · تصاعد'],
+    ['heroic','بطولي جهوري','مجموعة · ذروة قوية'],
+    ['spiritual','روحي بلا إيقاع','منفرد · تنفس مسموع'],
+    ['elegy','رثاء حزين مؤثر','تهدّج · وقفات صمت'],
+    ['elegygroup','رثاء جماعي وقور','مجموعة · مواساة'],
+    ['boys','أولاد نشيط','مجموعة · إيقاع حر'],
+    ['girls','بنات مشرق','مجموعة · موحّد'],
+    ['reverent','رجالي خاشع','مجموعة · تناغم خفيف'],
+    ['warm','نسائي دافئ','مجموعة · ووجداني'],
+    ['ceremonial','احتفال رسمي','مجموعة · افتتاحي'],
+    ['patriotic','وطني حماسي','ردود جماعية بشرية'],
+    ['ramadan','رمضاني روحاني','هدوء · خشوع'],
+    ['mourning','فجيعة وقورة','صوت منفرد · وقفات'],
+    ['joyful','فرح اجتماعي','تصفيق بشري مختوم'],
+    ['calls','نداء ورد حماسي','قائد ومجموعة'],
+    ['whisper','همس مقاطع','مسافة قريبة وطبيعية'],
+    ['children','أطفال إنشادي','ملمس طفولي آمن'],
+    ['choir','جوقة حية','طبقات بشرية واسعة'],
+    ['acapella','أداء بلا موسيقى','أصوات فقط'],
+    ['reference','دعاء خاشع مرجعي','قريب وجاف'],
+  ]
   const applyPreset = (id: string) => {
-    if (id === 'heroic') setS({...s, performanceStyle:'heroic', vocalEnergy:'5', energyCurve:'finalPeak', arrangement:'menChoir' as any})
+    if (id === 'heroic' || id==='patriotic') setS({...s, contentType:'nasheed', performanceStyle:'heroic', vocalEnergy:'5', energyCurve:'finalPeak', arrangement:'menChoir'})
     else if (id === 'spiritual') setS({...s, performanceStyle:'spiritualSad', tempo:'free', voiceTexture:'hushed'})
     else if (id === 'elegy') setS({...s, performanceStyle:'elegy', vocalEnergy:'2', energyCurve:'soften'})
     else if (id === 'boys') setS({...s, vocalType:'boysChoir', performanceStyle:'school', tempo:'lively', arrangement:'leaderResponse'})
@@ -160,28 +169,37 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
     else if (id === 'reference') setS({...s, prayerProfile:'reference', voiceAge:'middleAged', prayerRegister:'middle', recordingProfile:'referenceDry'})
     else if (id === 'natural') setS({...s, prayerProfile:'natural', meaningExpression:'natural', prayerReverb:'subtle'})
     else if (id === 'munajat') setS({...s, prayerProfile:'munajat', meaningExpression:'deep', prayerReverb:'gentleSpacious'})
-    else setS({...s, prayerProfile:'reference', performanceStyle:'school', vocalEnergy:'auto'})
+    else setS({...s, prayerProfile:'reference', performanceStyle:'reverent', vocalEnergy:'auto'})
   }
 
   return (
     <main className={`tool-layout ${experience}`}>
       <section className="form-panel">
         <header className="tool-header">
-          <div><span className="eyebrow">Suno Prompt Generator</span><h1>مولد الإنشاد والدعاء</h1></div>
+          <div><span className="eyebrow">Suno Prompt Generator</span><h1>مولد الإنشاد والأداء البشري</h1></div>
           <button className="icon-button" title="إعادة الضبط" onClick={() => setS(defaultNasheed)}><RotateCcw size={18}/></button>
         </header>
-        <div className="mode-box">
-          <div><b>اختر نوع المشروع</b><small>تظهر إعدادات كل نوع فقط.</small></div>
-          <Select label="" value={s.contentType} onChange={v => set('contentType', v as NasheedState['contentType'])} options={[['nasheed','إنشاد وقصائد'],['prayer','دعاء وابتهال']]}/>
+        <div className="project-types" role="radiogroup" aria-label="نوع المشروع">
+          <button type="button" className={s.contentType==='nasheed'?'active':''} onClick={()=>set('contentType','nasheed')}>إنشاد وقصائد</button>
+          <button type="button" className={s.contentType==='prayer'?'active':''} onClick={()=>set('contentType','prayer')}>دعاء وأذكار</button>
+          <button type="button" className={s.contentType==='song'?'active':''} onClick={()=>set('contentType','song')}>أغنية بدون موسيقى</button>
         </div>
-        <section>
-          <h2>قوالب الأداء الجاهزة</h2>
-          <div className="preset-grid">
-            {presets.map(([id,title,desc]) =>
-              <button className="preset-card" key={id} onClick={() => applyPreset(id)}><b>{title}</b><small>{desc}</small></button>
-            )}
-          </div>
-        </section>
+        <nav className="rest-tabs nasheed-tabs" aria-label="تبويبات مولد الإنشاد">
+          {([
+            ['lyrics','الكلمات'],['voice','الأداء والصوت'],['structure','بنية الأداء'],
+            ['extras','التوجيهات الإضافية'],['presets','القوالب'],
+          ] as [NasheedTab,string][]).map(([id,label])=>
+            <button type="button" key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>
+          )}
+        </nav>
+        <div style={{display:tab==='presets'?'block':'none'}}>
+          <h2>20 قالبًا إنشاديًا ودينيًا وإنسانيًا</h2>
+          <div className="preset-grid">{presets.map(([id,title,desc]) =>
+            <button className="preset-card" key={id} onClick={() => applyPreset(id)}><b>{title}</b><small>{desc}</small></button>
+          )}</div>
+        </div>
+        <div style={{display:tab==='lyrics'?'block':'none'}}>
+        <div className="lyrics-side-layout">
         <TextArea label="كلمات النشيد أو الدعاء" value={s.lyrics} onChange={v => set('lyrics',v)} placeholder="اكتب الكلمات هنا..." rows={7}/>
         {s.contentType === 'nasheed' && (
           <div className="grid-four">
@@ -189,6 +207,9 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
             <Select label="موضع اللازمة" value={s.chorusPlacement} onChange={v => set('chorusPlacement',v as NasheedState['chorusPlacement'])} options={[['end','بعد المقطع الأخير'],['each','بعد كل مقطع'],['alternating','بعد كل مقطعين وفي الختام']]}/>
           </div>
         )}
+        </div>
+        </div>
+        <div style={{display:tab==='voice'?'block':'none'}}>
         <div className="grid-four">
           <Select label="لغة توجيهات الأسلوب والموانع" value={s.promptLanguage} onChange={v => set('promptLanguage',v as NasheedState['promptLanguage'])} options={[['ar','العربية'],['en','الإنجليزية']]}/>
           <Select label="النموذج في Suno" value={s.sunoModel} onChange={v => set('sunoModel',v as NasheedState['sunoModel'])} options={[['v6','v6 — Pro / Premier'],['v6-mini','v6-mini — كل الخطط'],['v6-wild','v6-wild — Pro / Premier'],['custom','Custom Model']]} dir="ltr"/>
@@ -202,7 +223,7 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
         </div>
         {s.contentType === 'nasheed' ? (
           <div className="grid-four">
-            <Select label="طابع الأداء" value={s.performanceStyle} onChange={v => set('performanceStyle',v)} options={[['spiritualSad','روحي حزين وخافت'],['elegy','رثاء حزين مؤثر'],['school','نشيد مدرسي واضح'],['reverent','خاشع وهادئ'],['joyful','فرِح ومشرق'],['motivational','حماسي ومحفّز'],['heroic','بطولي وجهوري وواثق'],['rally','هتافي جماعي متحمّس'],['hopeful','متفائل ومُلهم'],['warm','دافئ ووجداني'],['ceremonial','احتفالي رسمي']]}/>
+            <Select label="طابع الأداء" value={s.performanceStyle} onChange={v => set('performanceStyle',v)} options={[['spiritualSad','روحي حزين وخافت'],['elegy','رثاء حزين مؤثر'],['school','واضح ومتزن بدون موسيقى'],['reverent','خاشع وهادئ'],['joyful','فرِح ومشرق'],['motivational','حماسي ومحفّز'],['heroic','بطولي وجهوري وواثق'],['rally','هتافي جماعي متحمّس'],['hopeful','متفائل ومُلهم'],['warm','دافئ ووجداني'],['ceremonial','احتفالي رسمي']]}/>
             <Select label="قوة الأداء" value={s.vocalEnergy} onChange={v => set('vocalEnergy',v)} options={[['auto','تلقائي'],['1','1 — خافت'],['2','2 — لطيف'],['3','3 — واضح'],['4','4 — قوي'],['5','5 — شديد الحماس']]}/>
             <Select label="تدرّج الأداء" value={s.energyCurve} onChange={v => set('energyCurve',v)} options={[['auto','تلقائي'],['steady','ثابت'],['build','تصاعد تدريجي'],['contrast','تباين'],['finalPeak','ذروة ختامية'],['soften','يهدأ في النهاية']]}/>
             <Select label="طريقة التوزيع" value={s.arrangement} onChange={v => set('arrangement',v)} options={[['unison','أداء موحّد'],['leaderResponse','قائد وردّ المجموعة'],['soloChorus','منفرد مع لازمة جماعية'],['gentleHarmony','تناغم بشري خفيف']]}/>
@@ -219,8 +240,10 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
             <Select label="قوة الصدى" value={s.prayerReverb} onChange={v => set('prayerReverb',v)} options={[['veryDry','جاف جدًا'],['referenceMinimal','خفيف جدًا'],['subtle','خفيف طبيعي'],['gentleSpacious','متوسط وقور']]}/>
           </div>
         )}
+        </div>
+        <div style={{display:tab==='structure'?'block':'none'}}>
         {s.contentType === 'nasheed' && (
-          <details className="advanced"><summary>بنية Suno v6 والأداء البشري</summary>
+          <details className="advanced" open><summary>بنية Suno v6 والأداء البشري</summary>
             <div className="grid-four">
               <Select label="توجيه داخل المقطع" value={s.sectionCue} onChange={v=>set('sectionCue',v as NasheedState['sectionCue'])} options={[['light','توجيه قصير بعد الوسم'],['off','بلا توجيه إضافي']]}/>
               <Select label="أرقام المقاطع" value={s.barCounts} onChange={v=>set('barCounts',v as NasheedState['barCounts'])} options={[['off','بلا أرقام'],['4','4 مقاييس'],['8','8 مقاييس']]}/>
@@ -252,12 +275,15 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
             </div>
           </details>
         )}
+        </div>
+        <div style={{display:tab==='extras'?'block':'none'}}>
         <details className="advanced"><summary>توجيهات وموانع إضافية</summary>
           <div className="grid-four">
             <TextArea label="توجيهات أداء إضافية" value={s.customDirections} onChange={v => set('customDirections',v)} rows={3}/>
             <TextArea label="موانع إضافية" value={s.customExclusions} onChange={v => set('customExclusions',v)} rows={3}/>
           </div>
         </details>
+        </div>
       </section>
       <OutputPanel title="ملف Suno جاهز" text={fullText} generator="nasheed" onSave={(title) => savePrompt('nasheed',title,fullText,s)} />
     </main>
@@ -275,10 +301,19 @@ function SongsTool({experience, savePrompt}: {experience: Experience; savePrompt
   const [s,setS] = useState<SongState>(()=>{try{return JSON.parse(localStorage.getItem('songs-state')||'null')||defaults}catch{return defaults}})
   const set=<K extends keyof SongState>(key:K,value:SongState[K])=>setS(old=>({...old,[key]:value}))
   useEffect(()=>localStorage.setItem('songs-state',JSON.stringify(s)),[s])
+  type SongTab = 'lyrics'|'templates'|'voice'|'production'|'directives'
+  const [songTab,setSongTab] = useState<SongTab>('lyrics')
   const presets: [string,string][] = [
-    ['بوب عربي عصري','البوب العربي المعاصر'],['رومانسي','أغنية حب رومانسية'],
-    ['طرب خليجي','طرب خليجي دافئ'],['شعبي حديث','شعبي حديث راقص'],
-    ['دراما عاطفية','دراما عاطفية حزينّة'],['حماسي وطني','أغنية وطنية حماسية'],
+    ['بوب عربي عصري','بوب · مقام راست'],['رومانسي','رومانسي · ريتش ترحيبي'],
+    ['طرب خليجي','طرب خليجي · عود'],['شعبي حديث','شعبي حديث · رقص'],
+    ['دراما عاطفية','دراما · مقام حجاز'],['حماسي وطني','وطني · إيقاع حماسي'],
+    ['بيانو أصيل','بيانو · نقاء وكمان'],['مقام عراقي','ماهور · إيقاع شرقي'],
+    ['مقام كردي','كردي · هدوء عميق'],['مقام نهاوند','نهاوند · حزين'],
+    ['مقام سيكا','سيكا · شرقي دافئ'],['مقام بياتي','بياتي · غناء قديم'],
+    ['مقام صبا','صبا · تأمل وحنين'],['روك عربي','روك · مطرقع'],
+    ['راب عربي','راب · أنفاس وبمب'],['تراثي','تراثي · إنساني'],
+    ['مهرجاني راقص','رقص · طبول بشرية'],['خروج حزين','بداية هادئة · ذروة'],
+    ['أغنية أطفال','أطفال · مرح آمن'],['فيلم سينمائي','سينمائي · أوركسترا'],
   ]
   const applyPreset=(kind:string)=>{
     if(kind==='رومانسي') setS({...s,genre:'رومانسي عربي',mood:'رومانسي وحنون',energy:'هادئ متدرّج'})
@@ -286,6 +321,19 @@ function SongsTool({experience, savePrompt}: {experience: Experience; savePrompt
     else if(kind==='شعبي حديث') setS({...s,genre:'شعبي عربي حديث',mood:'اجتماعي مرح',tempo:'سريع للرقص'})
     else if(kind==='دراما عاطفية') setS({...s,genre:'دراما عاطفية',mood:'حزين وواضح',energy:'قوي في الختام'})
     else if(kind==='حماسي وطني') setS({...s,genre:'وطني حماسي',mood:'فخور وواثق',energy:'قوي وجهوري'})
+    else if(kind==='مقام عراقي') setS({...s,genre:'طرب عربي عراقي',mood:'دافئ وتراثي',key:'D Minor',instruments:'عود مع إيقاع شرقي وتراثي'})
+    else if(kind==='مقام كردي') setS({...s,genre:'مقام كردي عربي',mood:'عميق وتأملي',key:'A Minor',instruments:'عود وكمان وأثر بشري'})
+    else if(kind==='مقام نهاوند') setS({...s,genre:'مقام نهاوند',mood:'حزين وواضح',key:'E Minor',instruments:'كمان وناي وإيقاع شرقي'})
+    else if(kind==='مقام سيكا') setS({...s,genre:'مقام سيكا',mood:'دافئ وملهم',key:'C Major',instruments:'عود وكمان ودف بشري'})
+    else if(kind==='مقام بياتي') setS({...s,genre:'مقام بياتي',mood:'حنين وتراثي',key:'G Major',instruments:'عود وربابة وإيقاع طبيعي'})
+    else if(kind==='مقام صبا') setS({...s,genre:'مقام صبا',mood:'تأملي وحزين',key:'D Minor',instruments:'عود وكمان وريح بشرية'})
+    else if(kind==='روك عربي') setS({...s,genre:'روك عربي حديث',mood:'فخور وواثق',bpm:'140',instruments:'غيتار كهربائي وطبل حي وأورغ طبقي'})
+    else if(kind==='راب عربي') setS({...s,genre:'راب عربي حديث',mood:'حازم وواثق',bpm:'95',instruments:'808 طبقي وطبول سريعة وتأثيرات محلية'})
+    else if(kind==='تراثي') setS({...s,genre:'تراث عربي أصيل',mood:'وقور ووجداني',instruments:'عود وربابة وأدوات إنسانية'})
+    else if(kind==='مهرجاني راقص') setS({...s,genre:'شعبي مهرجاني راقص',mood:'اجتماعي مرح',bpm:'128',instruments:'طبول بشرية وإيقاع رقص وإيقاعات مزمار'})
+    else if(kind==='خروج حزين') setS({...s,genre:'بلاد عاطفية',mood:'حزين ثم متعافٍ',energy:'قوي في الختام',moodEvolution:'مقطع حزين → جسر متوتر → الكورس قوي'})
+    else if(kind==='أغنية أطفال') setS({...s,genre:'أغنية أطفال عربية',mood:'مرح وآمن',bpm:'120',vocals:'مجموعة كروية',instruments:'إيقاع بسيط بيانو وأصوات بشرية'})
+    else if(kind==='فيلم سينمائي') setS({...s,genre:'أغنية فيلم سينمائية',mood:'ملحمي وملهم',bpm:'95',production:'تسجيل أوركسترا سينمائية دافئ',instruments:'أوركسترا وكمان وأصوات بشرية'})
     else setS({...s,genre:'بوب عربي حديث',mood:'ملهم',tempo:'متوسط الإيقاع'})
   }
   const text = s.lyricsLanguage === 'en' ? [
@@ -331,19 +379,35 @@ function SongsTool({experience, savePrompt}: {experience: Experience; savePrompt
           <div><span className="eyebrow">Arabic Song Prompt Generator</span><h1>مولد برومبت الأغاني العربية</h1></div>
           <button className="icon-button" title="إعادة الضبط" onClick={()=>setS(defaults)}><RotateCcw size={18}/></button>
         </header>
-        <h2>قوالب أغاني سريعة</h2>
-        <div className="preset-grid">{presets.map(([id,title])=><button className="preset-card" key={id} onClick={()=>applyPreset(id)}><b>{title}</b><small>تطبيق إعدادات أساسية</small></button>)}</div>
-        <TextArea label="عنوان الأغنية" value={s.title} onChange={v=>set('title',v)} rows={2}/>
-        <TextArea label="كلمات الأغنية أو الفكرة" value={s.lyrics} onChange={v=>set('lyrics',v)} placeholder="اكتب الكلمات أو ملخص القصة..." rows={8}/>
-        <div className="grid-four">
+        <nav className="rest-tabs nasheed-tabs" aria-label="تبويبات مولد الأغاني">
+          {([
+            ['lyrics','الكلمات'],['templates','القوالب والمقامات'],['voice','الأداء والصوت'],
+            ['production','الإنتاج والآلات'],['directives','التوجيهات المتقدمة'],
+          ] as [SongTab,string][]).map(([id,label])=>
+            <button type="button" key={id} className={songTab===id?'active':''} onClick={()=>setSongTab(id)}>{label}</button>
+          )}
+        </nav>
+        <div style={{display:songTab==='templates'?'block':'none'}}>
+          <h2>20 قالبًا وأسلوبًا ومقامًا</h2>
+          <div className="preset-grid">{presets.map(([id,title])=><button className="preset-card" key={id} onClick={()=>applyPreset(id)}><b>{title}</b><small>تطبيق إعدادات القالب</small></button>)}</div>
+        </div>
+        <div style={{display:songTab==='lyrics'?'block':'none'}} className="lyrics-side-layout">
+          <TextArea label="عنوان الأغنية" value={s.title} onChange={v=>set('title',v)} rows={2}/>
+          <TextArea label="كلمات الأغنية أو الفكرة" value={s.lyrics} onChange={v=>set('lyrics',v)} placeholder="اكتب الكلمات أو ملخص القصة..." rows={12}/>
+        </div>
+        <div style={{display:songTab==='voice'?'block':'none'}} className="grid-four">
           <Select label="نوع الأغنية" value={s.genre} onChange={v=>set('genre',v)} options={[['بوب عربي حديث','بوب عربي حديث'],['رومانسي عربي','رومانسي عربي'],['طرب خليجي','طرب خليجي'],['شعبي عربي حديث','شعبي عربي حديث'],['دراما عاطفية','دراما عاطفية'],['وطني حماسي','وطني حماسي'],['روك عربي','روك عربي'],['راب عربي','راب عربي']]}/>
           <Select label="المزاج" value={s.mood} onChange={v=>set('mood',v)} options={[['ملهم','ملهم'],['رومانسي وحنون','رومانسي وحنون'],['حزين وواضح','حزين وواضح'],['مرح واجتماعي','مرح واجتماعي'],['فخور وواثق','فخور وواثق'],['هادئ وتأملي','هادئ وتأملي']]}/>
           <Select label="لغة الأداء" value={s.language} onChange={v=>set('language',v)} options={[['العربية','العربية'],['العربية + الإنجليزية','العربية + الإنجليزية'],['الخليجية','خليجي'],['المصرية','مصرى'],['الشامية','شامي']]}/>
           <Select label="الصوت" value={s.vocals} onChange={v=>set('vocals',v)} options={[['صوت مغني منفرد','صوت مغني منفرد'],['ثنائي صوتي','ثنائي صوتي'],['مجموعة كروية','مجموعة كروية'],['صوت ذكوري عميق','صوت ذكوري عميق'],['صوت أنثوي دافئ','صوت أنثوي دافئ']]}/>
+        </div>
+        <div style={{display:songTab==='production'?'block':'none'}} className="grid-four">
           <Select label="سرعة الإيقاع" value={s.tempo} onChange={v=>set('tempo',v)} options={[['بطيء وحزين','بطيء وحزين'],['متوسط الإيقاع','متوسط الإيقاع'],['سريع للرقص','سريع للرقص'],['تصاعد تدريجي','تصاعد تدريجي']]}/>
           <Select label="بنية الأغنية" value={s.structure} onChange={v=>set('structure',v)} options={[['مقدمة · مقطع · لازمة · مقطع · لازمة · خاتمة','مقدمة · مقطع · لازمة · مقطع · لازمة · خاتمة'],['مقطع · لازمة · مقطع · جسر · لازمة ختامية','مقطع · لازمة · مقطع · جسر · لازمة ختامية'],['فقرة كلامية · لازمة · جسر · خاتمة','فقرة كلامية · لازمة · جسر · خاتمة']]}/>
           <Select label="الآلات والإنتاج" value={s.instruments} onChange={v=>set('instruments',v)} options={[['أوركسترا إلكترونية متوازنة','أوركسترا إلكترونية متوازنة'],['بيانو وأوتار','بيانو وأوتار'],['عود وإيقاع شرقي','عود وإيقاع شرقي'],['جيتار وبوب حديث','جيتار وبوب حديث'],['إيقاع راب وطبول','إيقاع راب وطبول']]}/>
           <Select label="مستوى الطاقة" value={s.energy} onChange={v=>set('energy',v)} options={[['هادئ متوازن','هادئ متوازن'],['متدرّج','متدرّج'],['قوي في الختام','قوي في الختام'],['قوي وجهوري','قوي وجهوري']]}/>
+        </div>
+        <div style={{display:songTab==='directives'?'block':'none'}} className="grid-four">
           <Select label="لغة ملف المخرجات" value={s.lyricsLanguage} onChange={v=>set('lyricsLanguage',v)} options={[['en','إنجليزي — Suno Ready'],['ar','عربي']]}/>
           <Select label="سرعة BPM" value={s.bpm} onChange={v=>set('bpm',v)} options={[['72','72 — بطيء'],['95','95 — متوسط هادئ'],['120','120 — متوسط'],['128','128 — بوب ورقص'],['140','140 — سريع'],['160','160 — حماسي']]}/>
           <Select label="المفتاح الموسيقي" value={s.key} onChange={v=>set('key',v)} options={[['C Major','C Major'],['A Minor','A Minor'],['G Major','G Major'],['D Minor','D Minor'],['F Minor','F Minor'],['E Minor','E Minor']]}/>
@@ -352,11 +416,13 @@ function SongsTool({experience, savePrompt}: {experience: Experience; savePrompt
           <Select label="التناغم والردود" value={s.harmony} onChange={v=>set('harmony',v)} options={[['تناغم بشري طبقي في اللازمة','تناغم طبقي'],['ردود بشرية خفيفة','ردود خفيفة'],['كرو بصوت بشري طبيعي','كرو بشري'],['لا توجد طبقات إضافية','بدون طبقات إضافية']]}/>
           <Select label="تطور المزاج" value={s.moodEvolution} onChange={v=>set('moodEvolution',v)} options={[['افتتاح هادئ → تصاعد → ذروة → خاتمة مهدئة','تصاعد وانتهاء هادئ'],['مقطع حزين → جسر متوتر → الكورس قوي','حزن ثم ذروة'],['بداية مرحبة → تصاعد سريع → قمة حماسية','مرح وتصاعد'],['مستوى موحد مع ذروة ختامية','مستوى موحد']]}/>
         </div>
+        <div style={{display:songTab==='directives'?'block':'none'}}>
         <div className="check-grid compact-checks">
           <label className="check"><input type="checkbox" checked={s.breathing} onChange={e=>set('breathing',e.target.checked)} /><span>أنفاس بشرية طبيعية</span></label>
           <label className="check"><input type="checkbox" checked={s.adlibs} onChange={e=>set('adlibs',e.target.checked)} /><span>ردود وAd-libs بشرية خفيفة</span></label>
         </div>
         <TextArea label="موانع وإرشادات إضافية" value={s.exclusions} onChange={v=>set('exclusions',v)} rows={3}/>
+        </div>
       </section>
       <OutputPanel title="برومبت الأغنية العربية" text={text} generator="songs" onSave={(title)=>savePrompt('songs',title,text,s)}/>
     </main>
