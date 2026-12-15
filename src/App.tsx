@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive, Copy, Download, Edit3, FileText, Github, Home, Image as ImageIcon,
-  Moon, Music2, Plus, Printer, RotateCcw, Save, Settings, Sun, Trash2, Upload,
+  Moon, Music2, Plus, Printer, RotateCcw, Save, Settings, Sun, Trash2, Upload, Mic2,
 } from 'lucide-react'
 import { defaultNasheed, generateNasheed, NasheedState } from './engines/nasheed'
 import {
@@ -9,12 +9,12 @@ import {
   RestorationState,
 } from './engines/restoration'
 
-type Route = 'home' | 'nasheed' | 'restoration' | 'saved' | 'settings' | 'about'
+type Route = 'home' | 'nasheed' | 'songs' | 'restoration' | 'saved' | 'settings' | 'about'
 type Experience = 'enhanced' | 'original'
 type SavedPrompt = {
   id: string
   title: string
-  generator: 'nasheed' | 'restoration'
+  generator: 'nasheed' | 'songs' | 'restoration'
   text: string
   payload: unknown
   createdAt: string
@@ -22,12 +22,13 @@ type SavedPrompt = {
 
 const routeFromHash = (): Route => {
   const hash = location.hash.replace('#/', '')
-  return (['home','nasheed','restoration','saved','settings','about'].includes(hash) ? hash : 'home') as Route
+  return (['home','nasheed','songs','restoration','saved','settings','about'].includes(hash) ? hash : 'home') as Route
 }
 
 const navItems: {route: Route; label: string; icon: typeof Home}[] = [
   { route: 'home', label: 'الرئيسية', icon: Home },
   { route: 'nasheed', label: 'مولد الإنشاد', icon: Music2 },
+  { route: 'songs', label: 'برومبت الأغاني', icon: Mic2 },
   { route: 'restoration', label: 'ترميم الصور', icon: ImageIcon },
   { route: 'saved', label: 'المحفوظات', icon: Archive },
   { route: 'settings', label: 'الإعدادات', icon: Settings },
@@ -86,7 +87,7 @@ function OutputPanel({title, text, onSave, generator}: {
   title: string
   text: string
   onSave: (text: string) => void
-  generator: 'nasheed' | 'restoration'
+  generator: 'nasheed' | 'songs' | 'restoration'
 }) {
   const [notice, setNotice] = useState('')
   const [titleInput, setTitleInput] = useState(title)
@@ -230,7 +231,73 @@ function NasheedTool({experience, savePrompt}: {experience: Experience; saveProm
   )
 }
 
+function SongsTool({experience, savePrompt}: {experience: Experience; savePrompt: (generator: SavedPrompt['generator'], title: string, text: string, payload: unknown) => void}) {
+  type SongState = {
+    title:string; lyrics:string; genre:string; mood:string; language:string; vocals:string;
+    tempo:string; structure:string; instruments:string; energy:string; exclusions:string;
+  }
+  const defaults: SongState = {title:'',lyrics:'',genre:'بوب عربي حديث',mood:'ملهم',language:'العربية',vocals:'صوت مغني منفرد',tempo:'متوسط الإيقاع',structure:'مقدمة · مقطع · لازمة · مقطع · لازمة · خاتمة',instruments:'أوركسترا إلكترونية متوازنة',energy:'متوازن',exclusions:'صوت إلكتروني للمغني، كلمات إنجليزية، تكرار غير مقصود'}
+  const [s,setS] = useState<SongState>(()=>{try{return JSON.parse(localStorage.getItem('songs-state')||'null')||defaults}catch{return defaults}})
+  const set=<K extends keyof SongState>(key:K,value:SongState[K])=>setS(old=>({...old,[key]:value}))
+  useEffect(()=>localStorage.setItem('songs-state',JSON.stringify(s)),[s])
+  const presets: [string,string][] = [
+    ['بوب عربي عصري','البوب العربي المعاصر'],['رومانسي','أغنية حب رومانسية'],
+    ['طرب خليجي','طرب خليجي دافئ'],['شعبي حديث','شعبي حديث راقص'],
+    ['دراما عاطفية','دراما عاطفية حزينّة'],['حماسي وطني','أغنية وطنية حماسية'],
+  ]
+  const applyPreset=(kind:string)=>{
+    if(kind==='رومانسي') setS({...s,genre:'رومانسي عربي',mood:'رومانسي وحنون',energy:'هادئ متدرّج'})
+    else if(kind==='طرب خليجي') setS({...s,genre:'طرب خليجي',mood:'دافئ وقور',instruments:'عود مع إيقاع شرقي متزن'})
+    else if(kind==='شعبي حديث') setS({...s,genre:'شعبي عربي حديث',mood:'اجتماعي مرح',tempo:'سريع للرقص'})
+    else if(kind==='دراما عاطفية') setS({...s,genre:'دراما عاطفية',mood:'حزين وواضح',energy:'قوي في الختام'})
+    else if(kind==='حماسي وطني') setS({...s,genre:'وطني حماسي',mood:'فخور وواثق',energy:'قوي وجهوري'})
+    else setS({...s,genre:'بوب عربي حديث',mood:'ملهم',tempo:'متوسط الإيقاع'})
+  }
+  const text = [
+    `عنوان الأغنية المقترح: ${s.title||'أغنية عربية جديدة'}`,
+    `النوع والأسلوب: ${s.genre}`,
+    `المزاج: ${s.mood}`,
+    `لغة الأغنية: ${s.language}`,
+    `الأداء الصوتي: ${s.vocals}`,
+    `الإيقاع والسرعة: ${s.tempo}`,
+    `مستوى الطاقة: ${s.energy}`,
+    `الآلات والإنتاج: ${s.instruments}`,
+    `بنية الأغنية: ${s.structure}`,
+    `الموانع: ${s.exclusions}`,
+    '',
+    'الكلمات:',
+    s.lyrics.trim()||'[أدخل كلمات الأغنية أو فكرة القصة هنا]',
+  ].join('\n')
+  return (
+    <main className={`tool-layout ${experience}`}>
+      <section className="form-panel">
+        <header className="tool-header">
+          <div><span className="eyebrow">Arabic Song Prompt Generator</span><h1>مولد برومبت الأغاني العربية</h1></div>
+          <button className="icon-button" title="إعادة الضبط" onClick={()=>setS(defaults)}><RotateCcw size={18}/></button>
+        </header>
+        <h2>قوالب أغاني سريعة</h2>
+        <div className="preset-grid">{presets.map(([id,title])=><button className="preset-card" key={id} onClick={()=>applyPreset(id)}><b>{title}</b><small>تطبيق إعدادات أساسية</small></button>)}</div>
+        <TextArea label="عنوان الأغنية" value={s.title} onChange={v=>set('title',v)} rows={2}/>
+        <TextArea label="كلمات الأغنية أو الفكرة" value={s.lyrics} onChange={v=>set('lyrics',v)} placeholder="اكتب الكلمات أو ملخص القصة..." rows={8}/>
+        <div className="grid-two">
+          <Select label="نوع الأغنية" value={s.genre} onChange={v=>set('genre',v)} options={[['بوب عربي حديث','بوب عربي حديث'],['رومانسي عربي','رومانسي عربي'],['طرب خليجي','طرب خليجي'],['شعبي عربي حديث','شعبي عربي حديث'],['دراما عاطفية','دراما عاطفية'],['وطني حماسي','وطني حماسي'],['روك عربي','روك عربي'],['راب عربي','راب عربي']]}/>
+          <Select label="المزاج" value={s.mood} onChange={v=>set('mood',v)} options={[['ملهم','ملهم'],['رومانسي وحنون','رومانسي وحنون'],['حزين وواضح','حزين وواضح'],['مرح واجتماعي','مرح واجتماعي'],['فخور وواثق','فخور وواثق'],['هادئ وتأملي','هادئ وتأملي']]}/>
+          <Select label="لغة الأداء" value={s.language} onChange={v=>set('language',v)} options={[['العربية','العربية'],['العربية + الإنجليزية','العربية + الإنجليزية'],['الخليجية','خليجي'],['المصرية','مصرى'],['الشامية','شامي']]}/>
+          <Select label="الصوت" value={s.vocals} onChange={v=>set('vocals',v)} options={[['صوت مغني منفرد','صوت مغني منفرد'],['ثنائي صوتي','ثنائي صوتي'],['مجموعة كروية','مجموعة كروية'],['صوت ذكوري عميق','صوت ذكوري عميق'],['صوت أنثوي دافئ','صوت أنثوي دافئ']]}/>
+          <Select label="سرعة الإيقاع" value={s.tempo} onChange={v=>set('tempo',v)} options={[['بطيء وحزين','بطيء وحزين'],['متوسط الإيقاع','متوسط الإيقاع'],['سريع للرقص','سريع للرقص'],['تصاعد تدريجي','تصاعد تدريجي']]}/>
+          <Select label="بنية الأغنية" value={s.structure} onChange={v=>set('structure',v)} options={[['مقدمة · مقطع · لازمة · مقطع · لازمة · خاتمة','مقدمة · مقطع · لازمة · مقطع · لازمة · خاتمة'],['مقطع · لازمة · مقطع · جسر · لازمة ختامية','مقطع · لازمة · مقطع · جسر · لازمة ختامية'],['فقرة كلامية · لازمة · جسر · خاتمة','فقرة كلامية · لازمة · جسر · خاتمة']]}/>
+          <Select label="الآلات والإنتاج" value={s.instruments} onChange={v=>set('instruments',v)} options={[['أوركسترا إلكترونية متوازنة','أوركسترا إلكترونية متوازنة'],['بيانو وأوتار','بيانو وأوتار'],['عود وإيقاع شرقي','عود وإيقاع شرقي'],['جيتار وبوب حديث','جيتار وبوب حديث'],['إيقاع راب وطبول','إيقاع راب وطبول']]}/>
+          <Select label="مستوى الطاقة" value={s.energy} onChange={v=>set('energy',v)} options={[['هادئ متوازن','هادئ متوازن'],['متدرّج','متدرّج'],['قوي في الختام','قوي في الختام'],['قوي وجهوري','قوي وجهوري']]}/>
+        </div>
+        <TextArea label="موانع وإرشادات إضافية" value={s.exclusions} onChange={v=>set('exclusions',v)} rows={3}/>
+      </section>
+      <OutputPanel title="برومبت الأغنية العربية" text={text} generator="songs" onSave={(title)=>savePrompt('songs',title,text,s)}/>
+    </main>
+  )
+}
+
 function RestorationTool({experience, savePrompt}: {experience: Experience; savePrompt: (generator: SavedPrompt['generator'], title: string, text: string, payload: unknown) => void}) {
+  const [restTab,setRestTab] = useState<'presets'|'image'|'damage'|'repair'|'face'|'color'|'identity'|'output'>('presets')
   const [s, setS] = useState<RestorationState>(() => {
     try { return JSON.parse(localStorage.getItem('restoration-state') || 'null') || defaultRestoration() } catch { return defaultRestoration() }
   })
@@ -272,7 +339,14 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
           <div><span className="eyebrow">Professional Restoration</span><h1>مولد برومبت ترميم الصور</h1></div>
           <button className="icon-button" title="إعادة الضبط" onClick={() => setS(defaultRestoration())}><RotateCcw size={18}/></button>
         </header>
-        <section>
+        <nav className="rest-tabs" aria-label="تبويبات ترميم الصور">
+          {[
+            ['presets','القوالب'],['image','بيانات الصورة'],['damage','الضرر والتشوهات'],
+            ['repair','المعالجات'],['face','الملامح'],['color','الألوان'],
+            ['identity','الحفظ والمنع'],['output','الإخراج'],
+          ].map(([id,label])=><button key={id} type="button" className={restTab===id?'active':''} data-tab={id} onClick={()=>setRestTab(id as typeof restTab)}>{label}</button>)}
+        </nav>
+        <section style={{display:restTab==='presets'?'block':'none'}}>
           <h2>قوالب جاهزة ذكية</h2>
           <p className="muted">اختر قالبًا مناسبًا، ثم عدّل أي خيار يدويًا قبل التوليد.</p>
           <div className="preset-grid">
@@ -283,6 +357,7 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
             ))}
           </div>
         </section>
+        <div style={{display:restTab==='image'?'block':'none'}}>
         <h2>بيانات الصورة</h2>
         <div className="grid-two">
           <Select label="نوع الصورة" value={s.photoType} onChange={v=>set('photoType',v)} options={[
@@ -295,24 +370,32 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
           <Select label="مستوى الترميم" value={s.restorationLevel} onChange={v=>set('restorationLevel',v)} options={[['متوازن','متوازن'],['خفيف','خفيف'],['قوي','قوي'],['عميق جدًا','عميق جدًا'],['أرشيفي احترافي','أرشيفي احترافي']]}/>
         </div>
         <TextArea label="وصف إضافي اختياري" value={s.customNotes} onChange={v=>set('customNotes',v)} rows={3}/>
+        </div>
 
+        <div style={{display:restTab==='damage'?'block':'none'}}>
         <h2>نوع الضرر والتشوهات</h2>
         {checkGroup('damageQuality','أضرار الجودة والوضوح')}
         {checkGroup('damagePhysical','أضرار قديمة ومادية')}
         {checkGroup('damageText','كتابات وعناصر مشوهة')}
         {checkGroup('damageLight','مشكلات الإضاءة والألوان')}
         <label className="range-field"><span>شدة الضرر العامة: {['خفيفة','متوسطة','متوسطة','شديدة','شديدة جدًا'][s.damageSeverity-1]}</span><input type="range" min="1" max="5" value={s.damageSeverity} onChange={e=>set('damageSeverity',Number(e.target.value))}/></label>
+        </div>
 
+        <div style={{display:restTab==='repair'?'block':'none'}}>
         <h2>المعالجات المطلوبة</h2>
         {checkGroup('repairClean','تنظيف وإزالة عيوب')}
         {checkGroup('repairRebuild','إعادة بناء وتحسين تفاصيل')}
         {checkGroup('repairEnhance','تحسين فني وإخراجي')}
         {checkGroup('repairOutput','إخراج نهائي')}
+        </div>
 
+        <div style={{display:restTab==='face'?'block':'none'}}>
         <h2>تفاصيل الوجه والملامح</h2>
         {checkGroup('faceDetails','تفاصيل الوجه')}
         {checkGroup('faceNatural','الطبيعية والواقعية')}
+        </div>
 
+        <div style={{display:restTab==='color'?'block':'none'}}>
         <h2>الألوان والتلوين الواقعي</h2>
         <div className="grid-two">
           <Select label="حالة الألوان" value={s.colorMode} onChange={v=>set('colorMode',v)} options={[
@@ -326,18 +409,23 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
         </div>
         {checkGroup('colorOptions','تحسينات الألوان')}
         {checkGroup('colorGuards','ضوابط التلوين')}
+        </div>
 
+        <div style={{display:restTab==='identity'?'block':'none'}}>
         <h2>الحفاظ الإجباري والمنع</h2>
         {checkGroup('preserve','يجب الحفاظ على')}
         {checkGroup('avoid','تجنّب تمامًا')}
         <label className="check priority"><input type="checkbox" checked={s.priorityIdentity} onChange={e=>set('priorityIdentity',e.target.checked)} /><span>إضافة جملة الأولوية القصوى للحفاظ على الهوية والملامح الأصلية</span></label>
+        </div>
 
+        <div style={{display:restTab==='output'?'block':'none'}}>
         <h2>إعدادات الإخراج</h2>
         <div className="grid-two">
           <Select label="طول البرومبت" value={s.promptLength} onChange={v=>set('promptLength',v as RestorationState['promptLength'])} options={[['balanced','متوازن احترافي'],['short','مختصر قوي'],['long','مطول شامل'],['ultra','فائق التفصيل']]}/>
           <Select label="لغة البرومبت" value={s.promptLang} onChange={v=>set('promptLang',v as RestorationState['promptLang'])} options={[['ar','عربي'],['en','إنجليزي'],['both','عربي + إنجليزي']]}/>
           <Select label="أسلوب الصياغة" value={s.toneMode} onChange={v=>set('toneMode',v as RestorationState['toneMode'])} options={[['professional','احترافي مباشر'],['strict','صارم ودقيق'],['natural','طبيعي وهادئ'],['studio','فوتوغرافي استوديو']]}/>
           <Select label="المظهر النهائي" value={s.finalLook} onChange={v=>set('finalLook',v)} options={[['صورة فوتوغرافية حديثة وواضحة','صورة فوتوغرافية حديثة وواضحة'],['ترميم أرشيفي طبيعي يحافظ على زمن الصورة','ترميم أرشيفي طبيعي يحافظ على زمن الصورة'],['صورة بورتريه نظيفة وواقعية','صورة بورتريه نظيفة وواقعية'],['صورة ناعمة الإضاءة وحادة الملامح طبيعيًا','صورة ناعمة الإضاءة وحادة الملامح طبيعيًا']]}/>
+        </div>
         </div>
       </section>
       <OutputPanel title="البرومبت النهائي" text={text} generator="restoration" onSave={(title)=>savePrompt('restoration',title,text,s)} />
@@ -346,7 +434,7 @@ function RestorationTool({experience, savePrompt}: {experience: Experience; save
 }
 
 function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:SavedPrompt[])=>void}) {
-  const [filter,setFilter] = useState<'all'|'nasheed'|'restoration'>('all')
+  const [filter,setFilter] = useState<'all'|'nasheed'|'songs'|'restoration'>('all')
   const fileRef = useRef<HTMLInputElement>(null)
   const shown = items.filter(i => filter==='all' || i.generator===filter)
   const copy = async (text:string) => { try { await copyText(text) } catch {} }
@@ -359,7 +447,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
     try {
       const parsed = JSON.parse(await file.text())
       if (!Array.isArray(parsed)) throw new Error()
-      const valid = parsed.filter((i): i is SavedPrompt => i && typeof i.id==='string' && typeof i.title==='string' && typeof i.text==='string' && ['nasheed','restoration'].includes(i.generator))
+      const valid = parsed.filter((i): i is SavedPrompt => i && typeof i.id==='string' && typeof i.title==='string' && typeof i.text==='string' && ['nasheed','songs','restoration'].includes(i.generator))
       setItems([...items,...valid])
     } catch { alert('ملف النسخة الاحتياطية غير صالح') }
   }
@@ -367,7 +455,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
     <main className="page">
       <header className="page-header"><div><span className="eyebrow">المحفوظات</span><h1>البرومبتات المحفوظة</h1></div><p>يُحفظ في المتصفح فقط ولا يُزامن بين الأجهزة.</p></header>
       <div className="toolbar">
-        <Select label="تصفية" value={filter} onChange={v=>setFilter(v as typeof filter)} options={[['all','الكل'],['nasheed','الإنشاد'],['restoration','ترميم الصور']]}/>
+        <Select label="تصفية" value={filter} onChange={v=>setFilter(v as typeof filter)} options={[['all','الكل'],['nasheed','الإنشاد'],['songs','الأغاني'],['restoration','ترميم الصور']]}/>
         <div className="toolbar-actions">
           <button onClick={exportJson} disabled={!items.length}><Download size={17}/>تصدير JSON</button>
           <button onClick={()=>fileRef.current?.click()}><Upload size={17}/>استيراد JSON</button>
@@ -378,7 +466,7 @@ function SavedPage({items,setItems}: {items: SavedPrompt[]; setItems:(items:Save
         <div className="saved-grid">
           {shown.map(item => (
             <article className="saved-card" key={item.id}>
-              <div className="saved-meta"><span>{item.generator==='nasheed'?'الإنشاد':'ترميم الصور'}</span><time>{new Date(item.createdAt).toLocaleDateString('ar-EG')}</time></div>
+              <div className="saved-meta"><span>{item.generator==='nasheed'?'الإنشاد':item.generator==='songs'?'الأغاني':'ترميم الصور'}</span><time>{new Date(item.createdAt).toLocaleDateString('ar-EG')}</time></div>
               <h2>{item.title}</h2>
               <p>{item.text.slice(0,180)}...</p>
               <div className="saved-actions">
@@ -417,7 +505,7 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <button className="brand" onClick={()=>navigate('home')} aria-label="الرئيسية">
-          <span className="brand-mark"><FileText size={21}/></span><span>استوديو البرومبتات</span>
+          <span className="brand-mark"><FileText size={21}/></span><span>استوديو البرومبت<br/><small>فكرة وتنفيذ علي يوسف</small></span>
         </button>
         <nav aria-label="التنقل الرئيسي">
           {navItems.map(({route:r,label,icon:Icon}) =>
@@ -441,8 +529,8 @@ export default function App() {
           <main className="home page">
             <header className="hero">
               <span className="eyebrow">منصة إنتاج موحدة</span>
-              <h1>أداة واحدة، برومبتات احترافية</h1>
-              <p>جهّز أوامر الإنشاد والدعاء وترميم الصور العربية دون إرسال بياناتك إلى خادم.</p>
+              <h1>استوديو البرومبت</h1>
+              <p>جهّز أوامر الأغاني والإنشاد وترميم الصور العربية دون إرسال بياناتك إلى خادم.</p>
             </header>
             <div className="tool-cards">
               <article className="tool-card nasheed-card">
@@ -451,16 +539,23 @@ export default function App() {
                 <p>إنشاد وقصائد ودعاء بقوالب صوتية بشرية وحقول إعداد Suno v6.</p>
                 <button onClick={()=>navigate('nasheed')}>فتح المولد <Plus size={17}/></button>
               </article>
+              <article className="tool-card songs-card">
+                <div className="card-icon"><Mic2/></div>
+                <span>المولد الثاني</span><h2>مولد برومبت الأغاني العربية</h2>
+                <p>كلمات وإيقاع ومزاج وأدوات وإخراج متكامل للأغاني العربية.</p>
+                <button onClick={()=>navigate('songs')}>فتح المولد <Plus size={17}/></button>
+              </article>
               <article className="tool-card restoration-card">
                 <div className="card-icon"><ImageIcon/></div>
-                <span>المولد الثاني</span><h2>مولد ترميم الصور الاحترافي</h2>
-                <p>ثمانية قوالب ذكية وخيارات تفصيلية للحفاظ على الهوية وجودة الإخراج.</p>
+                <span>المولد الثالث</span><h2>مولد ترميم الصور الاحترافي</h2>
+                <p>20 قالبًا ذكيًا وخيارات تفصيلية للحفاظ على الهوية وجودة الإخراج.</p>
                 <button onClick={()=>navigate('restoration')}>فتح المولد <Plus size={17}/></button>
               </article>
             </div>
           </main>
         )}
         {route==='nasheed' && <NasheedTool experience={experience} savePrompt={savePrompt}/>}
+        {route==='songs' && <SongsTool experience={experience} savePrompt={savePrompt}/>}
         {route==='restoration' && <RestorationTool experience={experience} savePrompt={savePrompt}/>}
         {route==='saved' && <SavedPage items={saved} setItems={setSaved}/>}
         {route==='settings' && (
@@ -486,6 +581,7 @@ export default function App() {
           </main>
         )}
       </div>
+      <footer className="site-footer">استوديو البرومبت - فكرة وتنفيذ علي يوسف</footer>
     </div>
   )
 }
